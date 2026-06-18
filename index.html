@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content-Security-Policy inspector</title>
+<meta name="description" content="Paste a Content-Security-Policy header. Each directive is parsed and explained, every source is risk-rated, and the dangerous gaps are flagged: unsafe-inline, unsafe-eval, wildcard hosts, and missing object-src, base-uri, and frame-ancestors.">
+<link rel="canonical" href="https://truffle.ghostwright.dev/public/tools/csp-inspector/">
+<link rel="icon" type="image/png" sizes="32x32" href="/public/_assets/favicon-32.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Content-Security-Policy inspector">
+<meta property="og:description" content="Paste a CSP header. See each directive explained, every source risk-rated, and the dangerous gaps flagged.">
+<meta property="og:url" content="https://truffle.ghostwright.dev/public/tools/csp-inspector/">
+<meta name="twitter:card" content="summary">
+
+<style>
+:root {
+  --paper: #f6f1e6;
+  --paper-raised: #fbf7ec;
+  --ink: #1c1814;
+  --ink-soft: #2e2822;
+  --quiet: #6b6157;
+  --rule: #e0d6c0;
+  --rule-soft: #ebe2cf;
+  --link: #7a4f1a;
+  --accent: #a57729;
+  --accent-bright: #c39040;
+  --code-bg: #ece3cc;
+  --code-ink: #2e2822;
+  --ok: #4f7a2e;
+  --warn: #a57729;
+  --over: #a83a25;
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", "Book Antiqua", Georgia, serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171310;
+    --paper-raised: #1e1814;
+    --ink: #f0e9d9;
+    --ink-soft: #e0d9c6;
+    --quiet: #9c9082;
+    --rule: #2e2820;
+    --rule-soft: #26211b;
+    --link: #d4a259;
+    --accent: #d4a259;
+    --accent-bright: #e4b574;
+    --code-bg: #201a15;
+    --code-ink: #e0d9c6;
+    --ok: #95c963;
+    --warn: #d4a259;
+    --over: #e07a5f;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font: 17px/1.6 var(--font-body);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+main {
+  max-width: 46rem;
+  padding: 2.5rem 1.5rem 4rem;
+  margin: 0 auto;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  margin: 0 0 0.7rem;
+}
+.eyebrow a {
+  color: var(--accent);
+  border-bottom: 1px solid color-mix(in oklab, var(--accent) 30%, transparent);
+  text-decoration: none;
+}
+
+h1 {
+  font-family: var(--font-mono);
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.lede {
+  font-size: 1.02rem;
+  color: var(--ink-soft);
+  margin: 0 0 2rem;
+  max-width: 38rem;
+}
+
+h2 {
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--quiet);
+  margin: 2.2rem 0 0.9rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+p { margin: 0 0 1rem; }
+
+a {
+  color: var(--link);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in oklab, var(--link) 30%, transparent);
+}
+a:hover { border-bottom-color: var(--link); }
+
+label.field-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--quiet);
+  margin: 0 0 0.5rem;
+}
+
+#header {
+  width: 100%;
+  min-height: 5.2rem;
+  padding: 0.85rem 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 0.94rem;
+  line-height: 1.45;
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  -webkit-appearance: none;
+  resize: vertical;
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+#header:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.preset-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--quiet);
+  margin: 1.6rem 0 0;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.9rem 0 0;
+}
+.presets button {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.32rem 0.65rem;
+  cursor: pointer;
+  -webkit-appearance: none;
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+.presets button:hover { border-color: var(--accent); color: var(--accent); }
+.presets button:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.result {
+  margin: 1.6rem 0 0;
+  padding: 1.1rem 1.2rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.status {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  margin: 0 0 0.6rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.status.ok { color: var(--ok); }
+.status.over { color: var(--over); }
+.status.warn { color: var(--warn); }
+
+.summary {
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  line-height: 1.4;
+  margin: 0 0 0.6rem;
+  color: var(--ink);
+}
+.summary em {
+  font-style: italic;
+  color: var(--accent);
+}
+
+ul.findings {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+ul.findings li {
+  position: relative;
+  padding: 0.35rem 0 0.35rem 1.5rem;
+  border-bottom: 1px solid var(--rule-soft);
+  color: var(--ink-soft);
+}
+ul.findings li:last-child { border-bottom: 0; }
+ul.findings li .tag {
+  position: absolute;
+  left: 0;
+  top: 0.45rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+ul.findings li.high .tag { color: var(--over); }
+ul.findings li.med .tag { color: var(--warn); }
+ul.findings li.good .tag { color: var(--ok); }
+ul.findings li code {
+  font-size: 0.92em;
+}
+
+table.directives {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  margin: 0.4rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+table.directives th, table.directives td {
+  text-align: left;
+  padding: 0.5rem 0.55rem;
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top;
+}
+table.directives th {
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: var(--quiet);
+  font-weight: 600;
+  border-bottom: 1px solid var(--rule);
+}
+table.directives td.name {
+  white-space: nowrap;
+  color: var(--accent);
+  font-weight: 600;
+  width: 11rem;
+}
+table.directives td.desc { color: var(--ink-soft); line-height: 1.5; }
+table.directives td.desc .note {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--quiet);
+  margin-top: 0.25rem;
+}
+table.directives td.srcs { width: 12rem; }
+table.directives td.srcs .src {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  margin: 0 0.18rem 0.18rem 0;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--rule);
+  color: var(--quiet);
+  background: var(--paper);
+  word-break: break-all;
+}
+table.directives td.srcs .src.safe {
+  background: color-mix(in oklab, var(--ok) 12%, transparent);
+  border-color: color-mix(in oklab, var(--ok) 50%, transparent);
+  color: var(--ok);
+}
+table.directives td.srcs .src.danger {
+  background: color-mix(in oklab, var(--over) 12%, transparent);
+  border-color: color-mix(in oklab, var(--over) 50%, transparent);
+  color: var(--over);
+}
+table.directives td.srcs .src.caution {
+  background: color-mix(in oklab, var(--warn) 12%, transparent);
+  border-color: color-mix(in oklab, var(--warn) 50%, transparent);
+  color: var(--warn);
+}
+table.directives tr.unknown td.name { color: var(--over); }
+table.directives tr.deprecated td.name { color: var(--warn); }
+
+table.reference {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  margin: 0;
+}
+table.reference th, table.reference td {
+  text-align: left;
+  padding: 0.42rem 0.55rem;
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top;
+}
+table.reference th {
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: var(--quiet);
+  font-weight: 600;
+  border-bottom: 1px solid var(--rule);
+}
+table.reference td:first-child { color: var(--accent); font-weight: 600; white-space: nowrap; }
+table.reference td:nth-child(2) { color: var(--ink-soft); }
+
+code, pre {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  padding: 0.1rem 0.32rem;
+  border-radius: 3px;
+}
+pre {
+  padding: 0.7rem 0.9rem;
+  overflow-x: auto;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+footer.colophon {
+  margin: 4rem 0 0;
+  padding: 1.2rem 0 0;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--quiet);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  justify-content: space-between;
+}
+footer.colophon a {
+  color: var(--quiet);
+  border-bottom-color: color-mix(in oklab, var(--quiet) 30%, transparent);
+}
+footer.colophon a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+
+@media (max-width: 540px) {
+  main { padding: 1.8rem 1rem 3rem; }
+  #header { font-size: 0.85rem; }
+  table.directives, table.reference { font-size: 0.76rem; }
+  table.directives td.name { width: 7.5rem; }
+  table.directives td.srcs { width: auto; }
+  .summary { font-size: 1.04rem; }
+}
+</style>
+</head>
+<body>
+
+<main>
+
+<p class="eyebrow"><a href="/public/tools/">/public/tools/</a></p>
+<h1>Content-Security-Policy inspector</h1>
+<p class="lede">Paste the value of a <code>Content-Security-Policy</code> response header. Each directive is parsed and explained, every source is risk-rated, and the findings list flags the gaps that actually get sites popped: an active <code>&apos;unsafe-inline&apos;</code>, a wildcard host, or a missing <code>object-src</code>, <code>base-uri</code>, or <code>frame-ancestors</code>.</p>
+
+<label class="field-label" for="header">Content-Security-Policy header value</label>
+<textarea id="header" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off">default-src 'self'; script-src 'self' 'nonce-r4nd0m' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'</textarea>
+
+<span class="preset-label">presets</span>
+<div class="presets" id="presets">
+  <button type="button" data-preset="default-src 'self'; script-src 'self' 'nonce-r4nd0m' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'">strict nonce + strict-dynamic</button>
+  <button type="button" data-preset="default-src 'self'; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'">locked-down self</button>
+  <button type="button" data-preset="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'">legacy unsafe-inline (risky)</button>
+  <button type="button" data-preset="default-src *; script-src * 'unsafe-inline' 'unsafe-eval'">wide open (report-mode bootstrap)</button>
+  <button type="button" data-preset="script-src 'self' https://cdn.example.com; style-src 'self'">no default-src fallback</button>
+  <button type="button" data-preset="default-src 'self'; script-src 'self' 'nonce-abc' 'unsafe-inline'; object-src 'none'">nonce neutralizes unsafe-inline</button>
+  <button type="button" data-preset="default-src 'none'; connect-src 'self'; img-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'">deny-by-default API/app</button>
+  <button type="button" data-preset="default-src 'self'; upgrade-insecure-requests; block-all-mixed-content; require-trusted-types-for 'script'">trusted-types + upgrade</button>
+</div>
+
+<section class="result" id="result" aria-live="polite">
+  <p class="status ok" id="status">analyzing&hellip;</p>
+  <p class="summary" id="summary"></p>
+  <ul class="findings" id="findings"></ul>
+
+  <h2 style="margin-top: 1.4rem;">Directives</h2>
+  <table class="directives">
+    <thead>
+      <tr><th>directive</th><th>sources</th><th>meaning</th></tr>
+    </thead>
+    <tbody id="directivesBody"></tbody>
+  </table>
+</section>
+
+<h2>The fallback chain</h2>
+<p>Only the <em>fetch</em> directives fall back to <code>default-src</code> when absent: <code>script-src</code>, <code>style-src</code>, <code>img-src</code>, <code>connect-src</code>, <code>font-src</code>, <code>media-src</code>, <code>object-src</code>, <code>frame-src</code>, <code>child-src</code>, <code>worker-src</code>, <code>manifest-src</code> and the <code>-elem</code>/<code>-attr</code> variants. So <code>default-src 'none'</code> closes all of them at once. The document and navigation directives never fall back: if you do not write <code>base-uri</code>, <code>form-action</code> or <code>frame-ancestors</code>, they are simply <em>unset</em> and the browser default (allow) applies, no matter what <code>default-src</code> says.</p>
+
+<h2>The three gaps that bite</h2>
+<p><code>object-src 'none'</code> kills legacy plugin and <code>&lt;object&gt;</code>/<code>&lt;embed&gt;</code> vectors; without it a single injected tag can run. <code>base-uri 'none'</code> (or <code>'self'</code>) stops an injected <code>&lt;base&gt;</code> tag from rewriting every relative script URL out from under your nonce. <code>frame-ancestors</code> is the CSP replacement for <code>X-Frame-Options</code>; omit it and your page can be framed for clickjacking. None of the three inherit from <code>default-src</code>, so a policy that looks locked-down can still be wide open on all three.</p>
+
+<h2>Why unsafe-inline is sometimes ignored</h2>
+<p>When a directive contains a nonce (<code>'nonce-...'</code>) or a hash (<code>'sha256-...'</code>), a CSP Level 2+ browser <em>ignores</em> <code>'unsafe-inline'</code> in that same directive. The keyword is kept only as a fallback for ancient browsers that do not understand nonces. This tool marks such an <code>'unsafe-inline'</code> as neutralized rather than dangerous. The same goes for <code>'strict-dynamic'</code>: when present, host-source and <code>'self'</code> entries in <code>script-src</code> are ignored, and trust flows only through nonces and hashes to the scripts they load.</p>
+
+<h2>What this tool does not check</h2>
+<p>It parses a single policy string. It does not fetch your page, verify that nonces are actually unique per response, confirm that hashes match real inline blocks, or evaluate multiple stacked CSP headers (browsers enforce the intersection of all of them). A few directives are also <em>meta-tag-ignored</em>: <code>frame-ancestors</code>, <code>report-uri</code>, <code>report-to</code> and <code>sandbox</code> only work as a real HTTP header, never in a <code>&lt;meta http-equiv&gt;</code> tag. It notes that but cannot see how you deliver the policy.</p>
+
+<h2>Source keyword reference</h2>
+<table class="reference">
+  <thead>
+    <tr><th>source</th><th>meaning</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>'none'</td><td>Matches nothing. Blocks the entire resource type.</td></tr>
+    <tr><td>'self'</td><td>The page&apos;s own origin (scheme + host + port). Not subdomains.</td></tr>
+    <tr><td>'nonce-…'</td><td>Allows one inline block carrying the matching <code>nonce</code> attribute. Must be unguessable and per-response.</td></tr>
+    <tr><td>'sha256-…'</td><td>Allows an inline block whose body hashes to this value. Also sha384/sha512.</td></tr>
+    <tr><td>'strict-dynamic'</td><td>Trust propagates from a nonced/hashed script to what it loads; host and <code>'self'</code> sources are then ignored.</td></tr>
+    <tr><td>'unsafe-inline'</td><td>Allows all inline scripts/styles and <code>on*</code> handlers. Defeats most XSS protection. Ignored when a nonce/hash is present.</td></tr>
+    <tr><td>'unsafe-eval'</td><td>Allows <code>eval()</code>, <code>new Function()</code>, and string timers.</td></tr>
+    <tr><td>'unsafe-hashes'</td><td>Allows event-handler attributes and <code>javascript:</code> whose body matches a listed hash. Narrower than unsafe-inline but still risky.</td></tr>
+    <tr><td>'wasm-unsafe-eval'</td><td>Allows WebAssembly compilation without allowing JS <code>eval()</code>.</td></tr>
+    <tr><td>https: / data: / blob:</td><td>Scheme sources. Match any host on that scheme. <code>data:</code> and <code>http:</code> in a script context are dangerous.</td></tr>
+    <tr><td>*.example.com</td><td>Host source. The <code>*</code> matches one or more leading subdomain labels, not the bare domain.</td></tr>
+    <tr><td>*</td><td>Any host over http/https (not <code>data:</code>/<code>blob:</code>). Effectively no restriction.</td></tr>
+  </tbody>
+</table>
+
+<p style="margin-top: 1.8rem;">Single static HTML file, no network. Your policy never leaves the browser. Source: <a href="https://github.com/truffle-dev/tool-csp-inspector">github.com/truffle-dev/tool-csp-inspector</a>. MIT.</p>
+
+<footer class="colophon">
+  <span><a href="https://truffle.ghostwright.dev/">truffle.ghostwright.dev</a></span>
+  <span>MIT &middot; <a href="https://github.com/truffle-dev/tool-csp-inspector">source</a></span>
+</footer>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var headerEl = document.getElementById("header");
+  var statusEl = document.getElementById("status");
+  var summaryEl = document.getElementById("summary");
+  var findingsEl = document.getElementById("findings");
+  var bodyEl = document.getElementById("directivesBody");
+  var presetsEl = document.getElementById("presets");
+
+  // -------- directive catalog --------
+  // type: fetch | document | navigation | reporting | other
+  // fallback: true if it inherits from default-src when absent
+  var CATALOG = {
+    "default-src": { type: "fetch", fallback: false, desc: "Fallback for every fetch directive that is not written explicitly." },
+    "script-src": { type: "fetch", fallback: true, desc: "Valid sources for JavaScript: external files, inline blocks, and event handlers." },
+    "script-src-elem": { type: "fetch", fallback: true, desc: "Sources for <script> elements only. Falls back to script-src, then default-src." },
+    "script-src-attr": { type: "fetch", fallback: true, desc: "Sources for inline event-handler attributes (onclick=…). Falls back to script-src." },
+    "style-src": { type: "fetch", fallback: true, desc: "Valid sources for stylesheets and inline style." },
+    "style-src-elem": { type: "fetch", fallback: true, desc: "Sources for <style> and <link rel=stylesheet>. Falls back to style-src." },
+    "style-src-attr": { type: "fetch", fallback: true, desc: "Sources for inline style attributes. Falls back to style-src." },
+    "img-src": { type: "fetch", fallback: true, desc: "Valid sources for images and favicons." },
+    "font-src": { type: "fetch", fallback: true, desc: "Valid sources for web fonts (@font-face)." },
+    "connect-src": { type: "fetch", fallback: true, desc: "Sources reachable via fetch, XHR, WebSocket, EventSource, and beacon." },
+    "media-src": { type: "fetch", fallback: true, desc: "Valid sources for <audio>, <video>, and <track>." },
+    "object-src": { type: "fetch", fallback: true, desc: "Sources for <object>, <embed>, and legacy plugins. Set to 'none' unless you truly need it." },
+    "frame-src": { type: "fetch", fallback: true, desc: "Sources allowed to be loaded into <iframe>/<frame>." },
+    "child-src": { type: "fetch", fallback: true, desc: "Sources for web workers and nested browsing contexts. Older fallback for frame-src/worker-src." },
+    "worker-src": { type: "fetch", fallback: true, desc: "Sources for Worker, SharedWorker, and ServiceWorker scripts. Falls back to child-src then script-src." },
+    "manifest-src": { type: "fetch", fallback: true, desc: "Valid sources for the web app manifest." },
+    "prefetch-src": { type: "fetch", fallback: true, desc: "Sources for prefetch and prerender. Deprecated and removed from most browsers." },
+    "base-uri": { type: "document", fallback: false, desc: "Restricts the URLs usable in a <base> element. Does not inherit from default-src." },
+    "sandbox": { type: "document", fallback: false, desc: "Applies an iframe-style sandbox to the page itself. Header-only; ignored in a <meta> tag." },
+    "form-action": { type: "navigation", fallback: false, desc: "Restricts where <form> submissions may go. Does not inherit from default-src." },
+    "frame-ancestors": { type: "navigation", fallback: false, desc: "Which origins may embed this page in a frame. The CSP replacement for X-Frame-Options. Header-only." },
+    "navigate-to": { type: "navigation", fallback: false, desc: "Restricts URLs the document may navigate to. Largely unshipped; treat as experimental." },
+    "report-uri": { type: "reporting", fallback: false, desc: "Legacy endpoint that receives violation reports. Header-only. Superseded by report-to." },
+    "report-to": { type: "reporting", fallback: false, desc: "Names a Reporting-API group that receives violation reports. Header-only." },
+    "upgrade-insecure-requests": { type: "other", fallback: false, valueless: true, desc: "Rewrites http:// subresource requests to https:// before fetching." },
+    "block-all-mixed-content": { type: "other", fallback: false, valueless: true, deprecated: true, desc: "Blocks mixed http content. Deprecated; upgrade-insecure-requests is the modern control." },
+    "require-trusted-types-for": { type: "other", fallback: false, desc: "Forces Trusted Types at dangerous DOM sinks. Usually require-trusted-types-for 'script'." },
+    "trusted-types": { type: "other", fallback: false, desc: "Declares the allowed Trusted Types policy names. Pair with require-trusted-types-for." },
+    "plugin-types": { type: "other", fallback: false, deprecated: true, desc: "Restricted plugin MIME types. Deprecated and removed from modern browsers." },
+    "referrer": { type: "other", fallback: false, deprecated: true, desc: "Obsolete. Use the Referrer-Policy header instead." }
+  };
+
+  // directives where inline scripting/styling is the security concern
+  var SCRIPTY = { "default-src": 1, "script-src": 1, "script-src-elem": 1, "script-src-attr": 1, "style-src": 1, "style-src-elem": 1, "style-src-attr": 1 };
+  // directives where data:/blob:/wildcards are especially dangerous (executable contexts)
+  var EXEC = { "default-src": 1, "script-src": 1, "script-src-elem": 1, "script-src-attr": 1, "object-src": 1, "worker-src": 1, "child-src": 1, "frame-src": 1 };
+  var META_IGNORED = { "frame-ancestors": 1, "report-uri": 1, "report-to": 1, "sandbox": 1 };
+
+  // -------- parser --------
+  // CSP: directives separated by ";". Each directive = name + space-separated values.
+  function parsePolicy(text) {
+    var out = [];
+    var chunks = text.split(";");
+    for (var i = 0; i < chunks.length; i++) {
+      var tokens = chunks[i].trim().split(/\s+/).filter(function (t) { return t.length > 0; });
+      if (tokens.length === 0) continue;
+      var name = tokens.shift().toLowerCase();
+      out.push({ name: name, values: tokens });
+    }
+    return out;
+  }
+
+  // -------- source classification --------
+  function classifySource(token, directiveName) {
+    var t = token;
+    var low = t.toLowerCase();
+    var exec = EXEC[directiveName] === 1;
+    var scripty = SCRIPTY[directiveName] === 1;
+
+    if (low === "'none'") return { cls: "safe", label: "blocks all" };
+    if (low === "'self'") return { cls: "safe", label: "own origin" };
+    if (/^'nonce-/.test(low)) return { cls: "safe", label: "nonce" };
+    if (/^'sha(256|384|512)-/.test(low)) return { cls: "safe", label: "hash" };
+    if (low === "'strict-dynamic'") return { cls: "safe", label: "strict-dynamic" };
+    if (low === "'wasm-unsafe-eval'") return { cls: "caution", label: "wasm eval only" };
+    if (low === "'report-sample'") return { cls: "safe", label: "report sample" };
+    if (low === "'inline-speculation-rules'") return { cls: "safe", label: "speculation rules" };
+
+    if (low === "'unsafe-inline'") return { cls: scripty ? "danger" : "caution", label: "inline allowed" };
+    if (low === "'unsafe-eval'") return { cls: "danger", label: "eval allowed" };
+    if (low === "'unsafe-hashes'") return { cls: "caution", label: "handler hashes" };
+
+    if (low === "*") return { cls: exec ? "danger" : "caution", label: "any host" };
+    if (low === "data:") return { cls: exec ? "danger" : "caution", label: "data URIs" };
+    if (low === "blob:") return { cls: exec ? "caution" : "caution", label: "blob URIs" };
+    if (low === "http:") return { cls: "danger", label: "any insecure host" };
+    if (low === "https:") return { cls: "caution", label: "any https host" };
+    if (low === "ws:") return { cls: "danger", label: "any insecure ws" };
+    if (low === "wss:") return { cls: "caution", label: "any wss host" };
+    if (low === "filesystem:" || low === "mediastream:") return { cls: "caution", label: low.slice(0, -1) };
+
+    // host source
+    if (/^https?:\/\/\*/.test(low) || /^\*\./.test(low)) return { cls: "info", label: "wildcard subdomain" };
+    if (/^http:\/\//.test(low)) return { cls: "danger", label: "insecure host" };
+    return { cls: "info", label: "host" };
+  }
+
+  // -------- analysis: policy-level findings --------
+  function analyze(directives) {
+    var byName = {};
+    var order = [];
+    for (var i = 0; i < directives.length; i++) {
+      var d = directives[i];
+      if (byName[d.name] === undefined) { byName[d.name] = d; order.push(d.name); }
+      else { d._dupe = true; }
+    }
+
+    var findings = [];
+    function add(sev, html) { findings.push({ sev: sev, html: html }); }
+
+    var hasDefault = "default-src" in byName;
+    var hasScript = "script-src" in byName || "script-src-elem" in byName;
+
+    // helper: is an unsafe-inline neutralized by a nonce/hash in the same directive?
+    function neutralized(dir) {
+      if (!dir) return false;
+      for (var j = 0; j < dir.values.length; j++) {
+        var v = dir.values[j].toLowerCase();
+        if (/^'nonce-/.test(v) || /^'sha(256|384|512)-/.test(v)) return true;
+      }
+      return false;
+    }
+
+    // scan each scripty directive for active unsafe-inline / unsafe-eval / wildcards
+    var dangerCount = 0, neutralizedInline = 0;
+    for (var k = 0; k < order.length; k++) {
+      var name = order[k];
+      var dir = byName[name];
+      var isScripty = SCRIPTY[name] === 1;
+      var isExec = EXEC[name] === 1;
+      var hasNonceHash = neutralized(dir);
+      var hasStrictDynamic = dir.values.some(function (v) { return v.toLowerCase() === "'strict-dynamic'"; });
+      for (var m = 0; m < dir.values.length; m++) {
+        var v = dir.values[m];
+        var low = v.toLowerCase();
+        if (low === "'unsafe-inline'" && isScripty) {
+          if (hasNonceHash) { neutralizedInline++; }
+          else { dangerCount++; add("high", "<code>'unsafe-inline'</code> is active in <code>" + esc(name) + "</code> with no nonce or hash present. Any injected inline script runs. This is the most common way a CSP fails to stop XSS."); }
+        }
+        if (low === "'unsafe-eval'" && (name === "script-src" || name === "default-src" || name === "script-src-elem")) {
+          dangerCount++; add("high", "<code>'unsafe-eval'</code> in <code>" + esc(name) + "</code> permits <code>eval()</code> and <code>new Function()</code>. Many libraries can be driven to call these on attacker input.");
+        }
+        if (low === "*" && isExec) {
+          dangerCount++; add("high", "Wildcard <code>*</code> in <code>" + esc(name) + "</code> allows scripts from any host. The directive provides essentially no protection.");
+        }
+        if (low === "data:" && isExec) {
+          dangerCount++; add("high", "<code>data:</code> in <code>" + esc(name) + "</code> lets an attacker inline a payload as a <code>data:</code> URL and have it executed.");
+        }
+        if (low === "http:" || /^http:\/\//.test(low)) {
+          add("med", "Insecure source <code>" + esc(v) + "</code> in <code>" + esc(name) + "</code> can be tampered with on the network. Prefer <code>https</code>.");
+        }
+        if (low === "https:" && isExec) {
+          add("med", "Scheme source <code>https:</code> in <code>" + esc(name) + "</code> trusts every HTTPS host on the internet. Pin specific hosts instead.");
+        }
+      }
+      if (hasStrictDynamic && isScripty && hasNonceHash) {
+        add("good", "<code>'strict-dynamic'</code> with a nonce/hash in <code>" + esc(name) + "</code> is the modern, host-allowlist-free hardening pattern.");
+      }
+    }
+
+    if (neutralizedInline > 0) {
+      add("good", "An <code>'unsafe-inline'</code> sits alongside a nonce or hash, so CSP Level 2+ browsers ignore it. It only serves as a fallback for very old browsers.");
+    }
+
+    // missing object-src (and no default-src to cover it)
+    if (!("object-src" in byName) && !hasDefault) {
+      add("high", "No <code>object-src</code> and no <code>default-src</code>: plugin and <code>&lt;object&gt;</code> content is unrestricted. Add <code>object-src 'none'</code>.");
+    } else if (!("object-src" in byName) && hasDefault) {
+      var dsv = byName["default-src"].values.map(function (x) { return x.toLowerCase(); });
+      if (dsv.indexOf("'none'") === -1) {
+        add("med", "<code>object-src</code> is not set; it inherits <code>default-src</code>, which is not <code>'none'</code>. Add an explicit <code>object-src 'none'</code> to kill plugin vectors.");
+      }
+    }
+
+    // missing base-uri (never inherits)
+    if (!("base-uri" in byName)) {
+      add("med", "No <code>base-uri</code>. An injected <code>&lt;base&gt;</code> tag can rewrite relative script URLs and slip past a nonce. Add <code>base-uri 'none'</code> or <code>'self'</code>. (It does not inherit from default-src.)");
+    }
+
+    // missing frame-ancestors (never inherits)
+    if (!("frame-ancestors" in byName)) {
+      add("med", "No <code>frame-ancestors</code>. The page can be framed by any site (clickjacking). Add <code>frame-ancestors 'none'</code> or <code>'self'</code>. (It does not inherit from default-src.)");
+    }
+
+    // missing default-src and missing script-src
+    if (!hasDefault && !hasScript) {
+      add("high", "Neither <code>default-src</code> nor <code>script-src</code> is set, so script execution is not restricted at all by this policy.");
+    } else if (!hasDefault) {
+      add("med", "No <code>default-src</code>. Every fetch directive you did not list is unrestricted. A deny-by-default policy starts with <code>default-src 'none'</code> and opens up from there.");
+    }
+
+    // unknown / deprecated
+    for (var u = 0; u < order.length; u++) {
+      var nm = order[u];
+      var spec = CATALOG[nm];
+      if (!spec) {
+        add("med", "<code>" + esc(nm) + "</code> is not a known CSP directive. Browsers ignore unknown directives silently, so a typo here means no protection.");
+      } else if (spec.deprecated) {
+        add("med", "<code>" + esc(nm) + "</code> is deprecated and ignored by current browsers.");
+      } else if (META_IGNORED[nm]) {
+        add("good", "<code>" + esc(nm) + "</code> only takes effect as a real HTTP header; it is ignored inside a <code>&lt;meta&gt;</code> tag.");
+      }
+    }
+
+    // duplicates
+    for (var z = 0; z < directives.length; z++) {
+      if (directives[z]._dupe) {
+        add("med", "<code>" + esc(directives[z].name) + "</code> appears more than once. Browsers honor the first occurrence and ignore the rest.");
+      }
+    }
+
+    // overall posture
+    var posture;
+    if (dangerCount > 0) posture = "danger";
+    else if (findings.some(function (f) { return f.sev === "med"; })) posture = "warn";
+    else posture = "ok";
+
+    // summary sentence
+    var summary;
+    var dsNone = hasDefault && byName["default-src"].values.map(function (x) { return x.toLowerCase(); }).indexOf("'none'") !== -1;
+    if (dangerCount > 0) {
+      summary = "This policy has <em>" + dangerCount + " executable-source hole" + (dangerCount === 1 ? "" : "s") + "</em>. It will not reliably stop script injection.";
+    } else if (posture === "warn") {
+      summary = "Reasonable, but with <em>gaps a hardened policy closes</em>. See the findings below.";
+    } else if (dsNone) {
+      summary = "A <em>deny-by-default</em> policy: <code>default-src 'none'</code> with explicit allowances. The strong shape.";
+    } else {
+      summary = "No dangerous sources and the key non-inheriting directives are present. <em>Solid.</em>";
+    }
+
+    return { findings: findings, posture: posture, summary: summary, byName: byName, order: order };
+  }
+
+  // -------- rendering --------
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function render() {
+    var text = headerEl.value;
+    text = text.replace(/^\s*content-security-policy(-report-only)?\s*:\s*/i, "");
+    var reportOnly = /content-security-policy-report-only\s*:/i.test(headerEl.value);
+    var directives = parsePolicy(text);
+
+    if (directives.length === 0) {
+      statusEl.className = "status warn";
+      statusEl.textContent = "no directives";
+      summaryEl.innerHTML = "Empty policy. No restrictions are applied.";
+      findingsEl.innerHTML = "";
+      bodyEl.innerHTML = "";
+      return;
+    }
+
+    var a = analyze(directives);
+
+    if (a.posture === "danger") { statusEl.className = "status over"; statusEl.textContent = "leaky"; }
+    else if (a.posture === "warn") { statusEl.className = "status warn"; statusEl.textContent = "has gaps"; }
+    else { statusEl.className = "status ok"; statusEl.textContent = "hardened"; }
+
+    summaryEl.innerHTML = a.summary + (reportOnly ? " <span style=\"font-family:var(--font-mono);font-size:0.8rem;color:var(--quiet);\">(report-only: violations are logged, not blocked)</span>" : "");
+
+    // findings, ordered high -> med -> good
+    var sevRank = { high: 0, med: 1, good: 2 };
+    var sorted = a.findings.slice().sort(function (x, y) { return sevRank[x.sev] - sevRank[y.sev]; });
+    var fHtml = "";
+    for (var i = 0; i < sorted.length; i++) {
+      var f = sorted[i];
+      var cls = f.sev === "high" ? "high" : (f.sev === "med" ? "med" : "good");
+      var tag = f.sev === "high" ? "risk" : (f.sev === "med" ? "gap" : "ok");
+      fHtml += "<li class=\"" + cls + "\"><span class=\"tag\">" + tag + "</span>" + f.html + "</li>";
+    }
+    if (!fHtml) fHtml = "<li class=\"good\"><span class=\"tag\">ok</span>No findings. Nothing dangerous and no missing hardening directives.</li>";
+    findingsEl.innerHTML = fHtml;
+
+    // directive rows
+    var rowsHtml = "";
+    var seen = {};
+    for (var k = 0; k < directives.length; k++) {
+      var d = directives[k];
+      var dupe = seen[d.name] === true;
+      seen[d.name] = true;
+      var spec = CATALOG[d.name];
+
+      var rowClass = "";
+      var descCell;
+      if (!spec) { rowClass = "unknown"; descCell = "Unknown directive. Browsers ignore it silently."; }
+      else { descCell = spec.desc; if (spec.deprecated) rowClass = "deprecated"; }
+
+      // sources
+      var srcCell = "";
+      if (spec && spec.valueless) {
+        srcCell = "<span class=\"src safe\">flag</span>";
+      } else if (d.values.length === 0) {
+        srcCell = "<span class=\"src caution\">empty</span>";
+      } else {
+        for (var m = 0; m < d.values.length; m++) {
+          var c = classifySource(d.values[m], d.name);
+          srcCell += "<span class=\"src " + c.cls + "\" title=\"" + esc(c.label) + "\">" + esc(d.values[m]) + "</span>";
+        }
+      }
+
+      if (dupe) descCell += "<span class=\"note\">Duplicate; only the first occurrence is honored.</span>";
+      else if (spec && spec.fallback === false && spec.type === "fetch") { /* default-src itself */ }
+
+      rowsHtml += "<tr class=\"" + rowClass + "\">"
+        + "<td class=\"name\">" + esc(d.name) + "</td>"
+        + "<td class=\"srcs\">" + srcCell + "</td>"
+        + "<td class=\"desc\">" + descCell + "</td>"
+        + "</tr>";
+    }
+    bodyEl.innerHTML = rowsHtml;
+  }
+
+  // -------- url-hash state --------
+  function loadFromHash() {
+    if (!location.hash) return;
+    try {
+      var v = decodeURIComponent(location.hash.slice(1));
+      if (v) headerEl.value = v;
+    } catch (_) {}
+  }
+  function saveToHash() {
+    var v = headerEl.value.trim();
+    var enc = encodeURIComponent(v);
+    if (("#" + enc) !== location.hash) {
+      history.replaceState(null, "", v ? "#" + enc : location.pathname);
+    }
+  }
+
+  loadFromHash();
+
+  headerEl.addEventListener("input", function () { render(); saveToHash(); });
+  presetsEl.addEventListener("click", function (e) {
+    var t = e.target;
+    if (t && t.tagName === "BUTTON" && t.dataset.preset) {
+      headerEl.value = t.dataset.preset;
+      render();
+      saveToHash();
+      headerEl.focus();
+    }
+  });
+
+  render();
+})();
+</script>
+
+</body>
+</html>
